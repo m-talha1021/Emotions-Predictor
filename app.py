@@ -149,19 +149,44 @@ def timeline_figure(df):
 
 
 def main():
-    st.set_page_config(page_title="StudyQue — Podcast Emotion Predictor",
+    st.set_page_config(page_title="Urdu Podcast Emotion Predictor",
                        layout="wide")
-    st.title("🎙️ Urdu Podcast Emotion Predictor")
     st.markdown(
-        "**Deep Learning — Phase 2 (Task 5).** Upload a CSV of podcast clips "
-        "and the app predicts one emotion per clip.\n\n"
-        "Model: logistic regression on multilingual MiniLM embeddings of the "
-        "**human transcript (`human_transcript` only)**, trained on **human "
-        "labels from 3 episodes (0205, 0206, 0207)** of the 591-clip project "
-        "dataset. Episode 0208 was held out as the test episode and was "
-        "never used in training. Predictions are text-only (no audio "
-        "features) and reflect the majority patterns in those 3 episodes — "
-        "treat them as a baseline, not ground truth."
+        """
+        <style>
+        .hero {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+            border-radius: 18px;
+            padding: 28px 32px;
+            margin-bottom: 22px;
+            color: #ffffff;
+            box-shadow: 0 8px 30px rgba(79, 70, 229, 0.35);
+        }
+        .hero h1 { color: #ffffff !important; font-size: 2.1rem; margin: 0 0 6px 0; }
+        .hero p { color: rgba(255, 255, 255, 0.92); font-size: 1.05rem; margin: 0; }
+        .stButton > button, .stDownloadButton > button {
+            border-radius: 12px;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #ffffff;
+            border: none;
+            font-weight: 600;
+            padding: 0.55rem 1.2rem;
+        }
+        .stButton > button:hover, .stDownloadButton > button:hover {
+            color: #ffffff;
+            opacity: 0.92;
+        }
+        [data-testid="stFileUploader"] {
+            border-radius: 14px;
+            padding: 10px;
+        }
+        </style>
+        <div class="hero">
+            <h1>🎙️ Urdu Podcast Emotion Predictor</h1>
+            <p>Upload a clips CSV and get one emotion per clip.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     uploaded = st.file_uploader(
@@ -199,7 +224,6 @@ def main():
         st.error(f"No clips with a non-empty `{text_col}` found in the CSV.")
         return
 
-    st.write(f"**{len(df)} clips** to predict (text column: `{text_col}`).")
     progress = st.progress(0, text="Loading model…")
     try:
         preds = predict_emotions(df[text_col].tolist(), progress=progress)
@@ -210,24 +234,48 @@ def main():
     progress.empty()
     df["predicted_emotion"] = preds
 
-    st.subheader("Predicted emotions")
-    st.dataframe(df[["start_s", text_col, "predicted_emotion"]],
-                 use_container_width=True)
-    st.download_button(
-        "Download predictions as CSV",
-        data=df.to_csv(index=False).encode("utf-8"),
-        file_name="predicted_emotions.csv",
-        mime="text/csv",
+    counts = df["predicted_emotion"].value_counts()
+    top_emotion = str(counts.index[0])
+    top_share = float(counts.iloc[0] / len(df) * 100)
+    top_color = EMOTION_COLORS.get(top_emotion, "#4f46e5")
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total clips", len(df))
+    col2.metric("Top emotion", top_emotion)
+    col3.metric("Top emotion share", f"{top_share:.1f}%")
+    st.markdown(
+        f'<span style="display:inline-block;background:{top_color};'
+        f'color:#fff;border-radius:999px;padding:4px 14px;font-weight:600;">'
+        f'{top_emotion}</span>'
+        f'<span style="margin-left:10px;color:#94a3b8;">Text column: '
+        f'<code>{text_col}</code></span>',
+        unsafe_allow_html=True,
     )
 
-    st.subheader("Emotion distribution")
-    st.bar_chart(df["predicted_emotion"].value_counts())
+    tab_table, tab_dist, tab_trends, tab_timeline = st.tabs(
+        ["📋 Predictions", "📊 Distribution", "📈 Trends", "⏱️ Timeline"])
 
-    st.subheader("Emotion share over time (5-minute bins)")
-    st.pyplot(trend_figure(df))
+    with tab_table:
+        st.subheader("Predicted emotions")
+        st.dataframe(df[["start_s", text_col, "predicted_emotion"]],
+                     use_container_width=True)
+        st.download_button(
+            "⬇️ Download predictions as CSV",
+            data=df.to_csv(index=False).encode("utf-8"),
+            file_name="predicted_emotions.csv",
+            mime="text/csv",
+        )
 
-    st.subheader("Per-clip emotion timeline")
-    st.pyplot(timeline_figure(df))
+    with tab_dist:
+        st.subheader("Emotion distribution")
+        st.bar_chart(df["predicted_emotion"].value_counts())
+
+    with tab_trends:
+        st.subheader("Emotion share over time (5-minute bins)")
+        st.pyplot(trend_figure(df))
+
+    with tab_timeline:
+        st.subheader("Per-clip emotion timeline")
+        st.pyplot(timeline_figure(df))
 
 
 if __name__ == "__main__":
