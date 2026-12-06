@@ -1,16 +1,3 @@
-"""Train the Streamlit app model for the Deep Learning Phase 2 project.
-
-Model: logistic regression (class_weight='balanced', max_iter=1000) on
-paraphrase-multilingual-MiniLM-L12-v2 embeddings of the HUMAN transcript
-(`human_transcript` only — Muhammad's rule, 2026-12-06; teacher confirmed
-human_transcript-only is allowed). The original Whisper `transcript` is
-NEVER used as model input here.
-Trained on human labels from episodes 0205 + 0206 + 0207 only.
-Episode 0208 is the held-out test episode and is NEVER used here.
-
-Saves model/model.npz with coef_, intercept_, classes_ and encoder name.
-Run: HF_HUB_OFFLINE=1 ~/workspace/.phase2-verify-venv/bin/python train_model.py
-"""
 import os
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")

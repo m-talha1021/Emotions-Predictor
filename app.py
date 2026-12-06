@@ -1,20 +1,3 @@
-"""Streamlit app — Deep Learning Phase 2: emotion prediction for Urdu podcast clips.
-
-Model: logistic regression (class_weight='balanced') on
-paraphrase-multilingual-MiniLM-L12-v2 embeddings of the HUMAN transcript
-(`human_transcript` only — Muhammad's rule, 2026-12-06; teacher confirmed
-human_transcript-only is allowed). The original Whisper `transcript` was
-never used to train this model.
-Trained on human labels from 3 episodes (0205, 0206, 0207) of the
-591-clip project dataset. Episode 0208 was held out for testing.
-Upload one or more CSVs with at least the columns `start_s` and a text
-column — `human_transcript` (preferred) or `transcript` (accepted for the
-PDF Task 5 check, which names `start_s` + `transcript`) — and the app
-predicts one emotion per clip. Multiple files are combined into one run
-and each row keeps a `source_file` column with the file it came from.
-
-Run locally:  streamlit run app.py
-"""
 import os
 from pathlib import Path
 
@@ -30,9 +13,6 @@ from sklearn.linear_model import LogisticRegression
 APP_DIR = Path(__file__).resolve().parent
 MODEL_PATH = APP_DIR / "model" / "model.npz"
 ENCODER_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-# Text column: prefer human_transcript (what the model was trained on);
-# accept transcript as a fallback so the PDF Task 5 check
-# (start_s + transcript) still works.
 TEXT_COLUMNS = ["human_transcript", "transcript"]
 REQUIRED_COLUMNS = ["start_s"]
 
@@ -49,7 +29,6 @@ EMOTION_COLORS = {
 
 @st.cache_resource
 def load_model():
-    """Load the sentence encoder and the trained logistic regression once."""
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Model file not found: {MODEL_PATH}. Run train_model.py first.")
@@ -64,10 +43,6 @@ def load_model():
 
 
 def predict_emotions(texts, progress=None):
-    """Encode transcripts and predict one emotion per clip.
-
-    Returns a list of predicted emotion labels, same order as `texts`.
-    """
     encoder, clf = load_model()
     if progress is not None:
         progress.progress(10, text="Encoding transcripts…")
@@ -81,7 +56,6 @@ def predict_emotions(texts, progress=None):
 
 
 def text_column(df):
-    """Return the text column to use: human_transcript if present, else transcript."""
     for c in TEXT_COLUMNS:
         if c in df.columns:
             return c
@@ -89,11 +63,6 @@ def text_column(df):
 
 
 def check_columns(df):
-    """Return the list of required columns missing from `df`.
-
-    Requires `start_s` plus at least one text column
-    (`human_transcript` or `transcript`).
-    """
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if text_column(df) is None:
         missing.append("human_transcript or transcript")
@@ -101,16 +70,6 @@ def check_columns(df):
 
 
 def combine_csv_files(files):
-    """Combine one or more uploaded CSVs into a single dataframe.
-
-    Each file is validated separately (needs `start_s` plus
-    `human_transcript` or `transcript`). The text column is picked
-    per file, copied into a shared `_text` column, and every row keeps
-    a `source_file` column with the uploaded filename it came from.
-
-    Returns (df, error, warnings): df is None and error names the
-    offending file when a file cannot be read or is missing columns.
-    """
     frames, used_cols, warnings = [], [], []
     for f in files:
         name = getattr(f, "name", "uploaded.csv")
@@ -151,7 +110,6 @@ def combine_csv_files(files):
 
 
 def trend_figure(df):
-    """5-minute-bin emotion-share (stacked bars, share of clips per bin)."""
     d = df.copy()
     d["bin_min"] = (d["start_s"] // 300 * 5).astype(int)
     counts = (d.groupby(["bin_min", "predicted_emotion"]).size()
@@ -182,7 +140,6 @@ def trend_figure(df):
 
 
 def timeline_figure(df):
-    """Per-clip timeline: clip index vs start time, coloured by emotion."""
     fig, ax = plt.subplots(figsize=(10, 4.5))
     for e in EMOTIONS:
         sub = df[df["predicted_emotion"] == e]
@@ -262,8 +219,6 @@ def main():
         f"`{f.name}` ({int((df['source_file'] == f.name).sum())} clips)"
         for f in uploaded)
     st.write(f"**{len(df)} clips** from {len(uploaded)} file(s): {files_note}.")
-    # Text column shown in the table: the single shared column when all
-    # files used the same one, otherwise the combined `_text` column.
     text_cols_used = df.attrs.get("text_columns", ["_text"])
     text_col = text_cols_used[0] if len(text_cols_used) == 1 else "_text"
     st.write(f"Text column: `{text_col}`.")
