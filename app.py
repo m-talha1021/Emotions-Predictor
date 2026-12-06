@@ -7,10 +7,11 @@ human_transcript-only is allowed). The original Whisper `transcript` was
 never used to train this model.
 Trained on human labels from 3 episodes (0205, 0206, 0207) of the
 591-clip project dataset. Episode 0208 was held out for testing.
-Upload a CSV with at least the columns `start_s` and a text column —
-`human_transcript` (preferred) or `transcript` (accepted for the PDF
-Task 5 check, which names `start_s` + `transcript`) — and the app
-predicts one emotion per clip.
+Upload one or more CSVs with at least the columns `start_s` and a text
+column — `human_transcript` (preferred) or `transcript` (accepted for the
+PDF Task 5 check, which names `start_s` + `transcript`) — and the app
+predicts one emotion per clip. Multiple files are combined into one run
+and each row keeps a `source_file` column with the file it came from.
 
 Run locally:  streamlit run app.py
 """
@@ -97,6 +98,56 @@ def check_columns(df):
     if text_column(df) is None:
         missing.append("human_transcript or transcript")
     return missing
+
+
+def combine_csv_files(files):
+    """Combine one or more uploaded CSVs into a single dataframe.
+
+    Each file is validated separately (needs `start_s` plus
+    `human_transcript` or `transcript`). The text column is picked
+    per file, copied into a shared `_text` column, and every row keeps
+    a `source_file` column with the uploaded filename it came from.
+
+    Returns (df, error, warnings): df is None and error names the
+    offending file when a file cannot be read or is missing columns.
+    """
+    frames, used_cols, warnings = [], [], []
+    for f in files:
+        name = getattr(f, "name", "uploaded.csv")
+        try:
+            df_i = pd.read_csv(f)
+        except Exception as exc:
+            return None, f"Could not read `{name}`: {exc}", []
+        missing = check_columns(df_i)
+        if missing:
+            return None, (
+                f"`{name}`: missing required column(s): "
+                + ", ".join(f"`{c}`" for c in missing)
+                + ". Each CSV must contain at least `start_s` and "
+                "`human_transcript` (or `transcript`)."
+            ), []
+        tc = text_column(df_i)
+        used_cols.append(tc)
+        if tc != "human_transcript":
+            warnings.append(
+                f"`{name}` uses `transcript` (Whisper) — the model was "
+                "trained on `human_transcript`, so predictions may differ "
+                "slightly from a human-transcript upload."
+            )
+        df_i = df_i.copy()
+        df_i["source_file"] = name
+        df_i["_text"] = df_i[tc].fillna("").astype(str)
+        df_i = df_i[df_i["_text"].str.strip() != ""]
+        if df_i.empty:
+            return None, (
+                f"`{name}`: no clips with a non-empty `{tc}` found."
+            ), []
+        frames.append(df_i)
+    if not frames:
+        return None, "No CSV files were uploaded.", []
+    df = pd.concat(frames, ignore_index=True)
+    df.attrs["text_columns"] = sorted(set(used_cols))
+    return df, None, warnings
 
 
 def trend_figure(df):
@@ -190,43 +241,36 @@ def main():
     )
 
     uploaded = st.file_uploader(
-        "Upload a clips CSV (needs at least the columns `start_s` and "
-        "`human_transcript` — or `transcript`)", type=["csv"])
-    if uploaded is None:
-        st.info("Upload a CSV to get started. Example columns: "
+        "Upload one or more clips CSVs (each needs at least the columns "
+        "`start_s` and `human_transcript` — or `transcript`)",
+        type=["csv"], accept_multiple_files=True)
+    st.caption("Trends and timeline combine all uploaded files — for a "
+               "clean per-episode test, upload one episode at a time.")
+    if not uploaded:
+        st.info("Upload one or more CSVs to get started. Example columns: "
                 "`start_s`, `end_s`, `human_transcript`.")
         return
 
-    try:
-        df = pd.read_csv(uploaded)
-    except Exception as exc:
-        st.error(f"Could not read the uploaded CSV: {exc}")
+    df, error, warnings = combine_csv_files(uploaded)
+    if error:
+        st.error(error)
         return
+    for w in warnings:
+        st.warning(w)
 
-    missing = check_columns(df)
-    if missing:
-        st.error(
-            "Missing required column(s): " + ", ".join(f"`{c}`" for c in missing)
-            + ". Your CSV must contain at least `start_s` and "
-            "`human_transcript` (or `transcript`).")
-        return
-
-    text_col = text_column(df)
-    if text_col != "human_transcript":
-        st.warning(
-            "Using `transcript` (Whisper) as the text column — the model was "
-            "trained on `human_transcript`, so predictions may differ slightly "
-            "from a human-transcript upload.")
-    df = df.copy()
-    df[text_col] = df[text_col].fillna("").astype(str)
-    df = df[df[text_col].str.strip() != ""].reset_index(drop=True)
-    if df.empty:
-        st.error(f"No clips with a non-empty `{text_col}` found in the CSV.")
-        return
+    files_note = ", ".join(
+        f"`{f.name}` ({int((df['source_file'] == f.name).sum())} clips)"
+        for f in uploaded)
+    st.write(f"**{len(df)} clips** from {len(uploaded)} file(s): {files_note}.")
+    # Text column shown in the table: the single shared column when all
+    # files used the same one, otherwise the combined `_text` column.
+    text_cols_used = df.attrs.get("text_columns", ["_text"])
+    text_col = text_cols_used[0] if len(text_cols_used) == 1 else "_text"
+    st.write(f"Text column: `{text_col}`.")
 
     progress = st.progress(0, text="Loading model…")
     try:
-        preds = predict_emotions(df[text_col].tolist(), progress=progress)
+        preds = predict_emotions(df["_text"].tolist(), progress=progress)
     except Exception as exc:
         progress.empty()
         st.error(f"Prediction failed: {exc}")
@@ -256,7 +300,8 @@ def main():
 
     with tab_table:
         st.subheader("Predicted emotions")
-        st.dataframe(df[["start_s", text_col, "predicted_emotion"]],
+        st.dataframe(df[["source_file", "start_s", text_col,
+                         "predicted_emotion"]],
                      use_container_width=True)
         st.download_button(
             "⬇️ Download predictions as CSV",
