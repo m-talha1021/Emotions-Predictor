@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results — Urdu Podcast Emotion Predictor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 20px 60px; }
+  a { color: #a5b4fc; }
+  .hero { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%); border-radius: 18px; padding: 24px 28px; margin-bottom: 22px; color: #fff; }
+  .hero h1 { margin: 0 0 6px; font-size: 1.6rem; }
+  .hero p { margin: 0; opacity: .92; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+  .metrics { display: flex; gap: 14px; flex-wrap: wrap; }
+  .metric { flex: 1; min-width: 150px; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px 16px; }
+  .metric .v { font-size: 1.5rem; font-weight: 700; }
+  .metric .l { color: #94a3b8; font-size: .85rem; margin-top: 2px; }
+  .pill { display: inline-block; color: #fff; border-radius: 999px; padding: 4px 14px; font-weight: 600; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: .92rem; }
+  .bar-row .name { width: 110px; text-align: right; color: #cbd5e1; }
+  .bar-track { flex: 1; background: #0f172a; border-radius: 999px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .bar-row .n { width: 40px; color: #94a3b8; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #334155; vertical-align: top; }
+  th { color: #94a3b8; font-weight: 600; }
+  td.t { color: #cbd5e1; }
+  .btn { display: inline-block; border: none; border-radius: 12px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-weight: 600; padding: .6rem 1.3rem; font-size: .95rem; cursor: pointer; text-decoration: none; }
+  .warn { background: #451a03; border: 1px solid #f59e0b; color: #fde68a; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; }
+  .back { display: inline-block; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>🎙️ Prediction results</h1>
+    <p><a href="/" style="color:#fff">← Upload another file</a></p>
+  </div>
+
+  {% if warnings %}{% for w in warnings %}<div class="warn">{{ w }}</div>{% endfor %}{% endif %}
+
+  {% if single is defined %}
+    <div class="card">
+      <p style="color:#94a3b8; margin-top:0">“{{ single }}”</p>
+      <p style="font-size:1.1rem">Predicted emotion:
+        <span class="pill" style="background:{{ color }}">{{ pred }}</span>
+      </p>
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="metrics">
+        <div class="metric"><div class="v">{{ total }}</div><div class="l">Total clips</div></div>
+        <div class="metric"><div class="v">{{ top }}</div><div class="l">Top emotion</div></div>
+        <div class="metric"><div class="v">{{ top_share }}%</div><div class="l">Top emotion share</div></div>
+      </div>
+      <p style="color:#94a3b8; margin: 14px 0 0">Text column: <code>{{ text_col }}</code></p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Emotion distribution</h2>
+      {% for name, n in dist %}
+      <div class="bar-row">
+        <span class="name">{{ name }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (n / total * 100) | round(1) }}%; background:{{ colors.get(name, '#4f46e5') }}"></div></div>
+        <span class="n">{{ n }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Clips{% if total > shown %} (showing first {{ shown }} of {{ total }}){% endif %}</h2>
+      <table>
+        <tr><th>Start (s)</th><th>Transcript</th><th>Emotion</th></tr>
+        {% for r in rows[:shown] %}
+        <tr>
+          <td>{{ r.start_s }}</td>
+          <td class="t">{{ r.text }}</td>
+          <td><span class="pill" style="background:{{ colors.get(r.emotion, '#4f46e5') }}">{{ r.emotion }}</span></td>
+        </tr>
+        {% endfor %}
+      </table>
+      <div style="height:16px"></div>
+      <a class="btn" href="data:text/csv;base64,{{ csv_b64 }}" download="predicted_emotions.csv">⬇ Download full results CSV</a>
+    </div>
+  {% endif %}
+
+  <a class="back" href="/">← Back to upload</a>
+</div>
+</body>
+</html>

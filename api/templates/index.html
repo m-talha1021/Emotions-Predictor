@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urdu Podcast Emotion Predictor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 60px; }
+  .hero { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%); border-radius: 18px; padding: 28px 32px; margin-bottom: 22px; color: #fff; box-shadow: 0 8px 30px rgba(79,70,229,.35); }
+  .hero h1 { margin: 0 0 6px; font-size: 1.9rem; }
+  .hero p { margin: 0; opacity: .92; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+  .card p { margin: 0 0 14px; color: #94a3b8; line-height: 1.55; font-size: .95rem; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  input[type=file], textarea { width: 100%; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+  textarea { min-height: 90px; resize: vertical; font-family: inherit; }
+  button { border: none; border-radius: 12px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-weight: 600; padding: .65rem 1.4rem; font-size: 1rem; cursor: pointer; }
+  button:hover { opacity: .92; }
+  .err { background: #7f1d1d; border: 1px solid #dc2626; color: #fecaca; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; }
+  code { background: #0f172a; padding: 2px 6px; border-radius: 6px; font-size: .9em; }
+  .note { color: #94a3b8; font-size: .9rem; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>🎙️ Urdu Podcast Emotion Predictor</h1>
+    <p>Upload a clips CSV and get one emotion per clip — same model as the Streamlit app, now running on Vercel.</p>
+  </div>
+
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+  <form class="card" action="/predict" method="post" enctype="multipart/form-data">
+    <h2>Predict from a CSV</h2>
+    <p>Each CSV needs at least the columns <code>start_s</code> and <code>human_transcript</code> (or <code>transcript</code>). You can upload more than one file at once.</p>
+    <label for="csv">Clips CSV file(s)</label>
+    <input id="csv" type="file" name="csv" accept=".csv" multiple>
+    <div style="height:14px"></div>
+    <button type="submit">Predict emotions</button>
+  </form>
+
+  <form class="card" action="/predict" method="post">
+    <h2>Or try one line</h2>
+    <p>Type a single transcript line to see its predicted emotion instantly.</p>
+    <label for="text">Transcript line</label>
+    <textarea id="text" name="text" placeholder="e.g. Assalam o Alaikum, aaj hum baat karenge siyasat par."></textarea>
+    <div style="height:14px"></div>
+    <button type="submit">Predict this line</button>
+  </form>
+
+  <p class="note">Model: paraphrase-multilingual-MiniLM-L12-v2 embeddings + logistic regression, trained on <code>human_transcript</code> only (episodes 0205–0207). Emotions: anger, contempt, disgust, excited, fear, happy, hopeful, neutral, sad, sarcastic, surprise.</p>
+</div>
+</body>
+</html>
