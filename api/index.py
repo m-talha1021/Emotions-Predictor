@@ -8,6 +8,7 @@ api/model/ (see build_model.py). Tokenizer + classifier weights ship in git.
 import base64
 import csv
 import io
+import json
 import os
 from pathlib import Path
 
@@ -49,12 +50,12 @@ def _load():
     tok.enable_truncation(max_length=128)
     sess = ort.InferenceSession(
         str(ONNX_PATH), providers=["CPUExecutionProvider"])
-    d = np.load(str(MODEL_DIR / "model.npz"), allow_pickle=True)
+    d = json.load(open(str(MODEL_DIR / "model.json")))
     _state.update(
         tok=tok, sess=sess,
-        coef=d["coef_"].astype(np.float64),
-        inter=d["intercept_"].astype(np.float64),
-        classes=[str(c) for c in d["classes_"]],
+        coef=np.array(d["coef"], dtype=np.float64),
+        inter=np.array(d["intercept"], dtype=np.float64),
+        classes=[str(c) for c in d["classes"]],
         ready=True)
 
 
